@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>학업 리마인더 - 과제 & 시험 관리</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f5f7fb;
+    --card: #ffffff;
+    --primary: #4f46e5;
+    --primary-light: #eef2ff;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --border: #e5e7eb;
+    --danger: #ef4444;
+    --warning: #f59e0b;
+    --success: #10b981;
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans KR', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+  header {
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 24px;
+    position: sticky; top: 0; z-index: 50;
+  }
+  header h1 { font-size: 20px; color: var(--primary); }
+  nav { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  nav button {
+    background: transparent; border: 1px solid var(--border); color: var(--text);
+    padding: 6px 14px; border-radius: 20px; cursor: pointer; font-size: 14px;
+  }
+  nav button.active { background: var(--primary); color: white; border-color: var(--primary); }
+  main { max-width: 1200px; margin: 0 auto; padding: 24px 16px; }
+  .grid { display: grid; gap: 16px; }
+  .grid-2 { grid-template-columns: 1fr; }
+  @media (min-width: 900px) { .grid-2 { grid-template-columns: 2fr 1fr; } }
+  .card {
+    background: var(--card); border-radius: 12px; padding: 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  }
+  .card h2 { font-size: 16px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; }
+  .btn {
+    background: var(--primary); color: white; border: none; padding: 8px 16px;
+    border-radius: 8px; cursor: pointer; font-size: 14px;
+  }
+  .btn:hover { opacity: 0.9; }
+  .btn-sm { padding: 4px 10px; font-size: 12px; }
+  .btn-ghost { background: transparent; color: var(--muted); }
+  .btn-danger { background: var(--danger); }
+
+  /* Calendar */
+  .cal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .cal-header button { background: none; border: 1px solid var(--border); width: 32px; height: 32px; border-radius: 6px; cursor: pointer; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .cal-grid .dow { text-align: center; font-size: 12px; color: var(--muted); padding: 6px 0; font-weight: 600; }
+  .cal-day {
+    aspect-ratio: 1; border: 1px solid var(--border); border-radius: 6px; padding: 4px;
+    cursor: pointer; display: flex; flex-direction: column; font-size: 12px; overflow: hidden;
+    background: white;
+  }
+  .cal-day:hover { background: var(--primary-light); }
+  .cal-day.other { color: #ccc; background: #fafafa; }
+  .cal-day.today { border-color: var(--primary); border-width: 2px; }
+  .cal-day.selected { background: var(--primary-light); }
+  .cal-day .num { font-weight: 600; }
+  .cal-day .dots { display: flex; gap: 2px; margin-top: 2px; flex-wrap: wrap; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; }
+  .dot.assignment { background: var(--warning); }
+  .dot.exam { background: var(--danger); }
+
+  /* Lists */
+  .item-list { display: flex; flex-direction: column; gap: 8px; }
+  .item {
+    border: 1px solid var(--border); border-radius: 8px; padding: 12px;
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+  }
+  .item-info { flex: 1; min-width: 0; }
+  .item-title { font-weight: 600; font-size: 14px; }
+  .item-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px;
+    font-weight: 600;
+  }
+  .badge.dday { background: var(--primary-light); color: var(--primary); }
+  .badge.urgent { background: #fee2e2; color: var(--danger); }
+  .badge.overdue { background: var(--danger); color: white; }
+  .badge.exam { background: #fef3c7; color: #92400e; }
+  .item-actions { display: flex; gap: 4px; }
+
+  /* Modal */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.4); display: none;
+    align-items: center; justify-content: center; z-index: 100; padding: 16px;
+  }
+  .modal-bg.show { display: flex; }
+  .modal {
+    background: white; border-radius: 12px; padding: 24px; width: 100%; max-width: 420px;
+    max-height: 90vh; overflow-y: auto;
+  }
+  .modal h3 { margin-bottom: 16px; }
+  .form-group { margin-bottom: 12px; }
+  .form-group label { display: block; font-size: 13px; margin-bottom: 4px; color: var(--muted); }
+  .form-group input, .form-group select {
+    width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px;
+    font-size: 14px; font-family: inherit;
+  }
+  .checkbox-group { display: flex; flex-wrap: wrap; gap: 6px; }
+  .checkbox-group label {
+    padding: 4px 10px; border: 1px solid var(--border); border-radius: 16px;
+    cursor: pointer; font-size: 13px;
+  }
+  .checkbox-group input { display: none; }
+  .checkbox-group input:checked + span { color: var(--primary); font-weight: 600; }
+  .checkbox-group label:has(input:checked) { background: var(--primary-light); border-color: var(--primary); }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+  .error { color: var(--danger); font-size: 12px; margin-top: 4px; }
+  .empty { color: var(--muted); text-align: center; padding: 20px; font-size: 13px; }
+
+  .stat-row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 14px; }
+  .stat-row strong { color: var(--primary); }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  .sort-bar { display: flex; gap: 8px; margin-bottom: 12px; }
+  .sort-bar select { padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📚 학업 리마인더</h1>
+  <nav>
+    <button data-view="dashboard" class="active">대시보드</button>
+    <button data-view="assignments">과제</button>
+    <button data-view="exams">시험</button>
+    <button data-view="courses">수강 과목</button>
+  </nav>
+</header>
+
+<main>
+  <!-- Dashboard -->
+  <section id="view-dashboard" class="view active">
+    <div class="grid grid-2">
+      <div class="card">
+        <div class="cal-header">
+          <button id="prevMonth">‹</button>
+          <h2 id="calTitle"></h2>
+          <button id="nextMonth">›</button>
+        </div>
+        <div class="cal-grid" id="calGrid"></div>
+        <div id="dayDetail" style="margin-top:16px;"></div>
+      </div>
+      <div class="grid">
+        <div class="card">
+          <h2>⏰ 마감 임박 과제</h2>
+          <div id="urgentAssignments" class="item-list"></div>
+        </div>
+        <div class="card">
+          <h2>📝 다가오는 시험</h2>
+          <div id="upcomingExams" class="item-list"></div>
+        </div>
+        <div class="card">
+          <h2>🔥 우선순위 TOP 3</h2>
+          <div id="priorityTop" class="item-list"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Assignments -->
+  <section id="view-assignments" class="view">
+    <div class="card">
+      <h2>과제 관리 <button class="btn" onclick="openAssignmentModal()">+ 과제 추가</button></h2>
+      <div class="sort-bar">
+        <label>정렬:</label>
+        <select id="assignmentSort">
+          <option value="dueAsc">마감일 가까운 순</option>
+          <option value="dueDesc">마감일 먼 순</option>
+        </select>
+      </div>
+      <div id="assignmentList" class="item-list"></div>
+    </div>
+  </section>
+
+  <!-- Exams -->
+  <section id="view-exams" class="view">
+    <div class="card">
+      <h2>시험 관리 <button class="btn" onclick="openExamModal()">+ 시험 추가</button></h2>
+      <div id="examList" class="item-list"></div>
+    </div>
+  </section>
+
+  <!-- Courses -->
+  <section id="view-courses" class="view">
+    <div class="card">
+      <h2>수강 과목 <button class="btn" onclick="openCourseModal()">+ 과목 추가</button></h2>
+      <div id="courseList" class="item-list"></div>
+    </div>
+  </section>
+</main>
+
+<!-- Course Modal -->
+<div class="modal-bg" id="courseModal">
+  <div class="modal">
+    <h3 id="courseModalTitle">과목 추가</h3>
+    <form id="courseForm">
+      <input type="hidden" id="courseId" />
+      <div class="form-group">
+        <label>과목명 *</label>
+        <input type="text" id="courseName" maxlength="50" required />
+      </div>
+      <div class="form-group">
+        <label>강의 요일 *</label>
+        <div class="checkbox-group" id="courseDays">
+          <label><input type="checkbox" value="월" /><span>월</span></label>
+          <label><input type="checkbox" value="화" /><span>화</span></label>
+          <label><input type="checkbox" value="수" /><span>수</span></label>
+          <label><input type="checkbox" value="목" /><span>목</span></label>
+          <label><input type="checkbox" value="금" /><span>금</span></label>
+          <label><input type="checkbox" value="토" /><span>토</span></label>
+          <label><input type="checkbox" value="일" /><span>일</span></label>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>강의 시간 (예: 09:00-10:30) *</label>
+        <input type="text" id="courseTime" placeholder="09:00-10:30" required />
+      </div>
+      <div class="error" id="courseError"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" onclick="closeModal('courseModal')">취소</button>
+        <button type="submit" class="btn">저장</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Assignment Modal -->
+<div class="modal-bg" id="assignmentModal">
+  <div class="modal">
+    <h3 id="assignmentModalTitle">과제 추가</h3>
+    <form id="assignmentForm">
+      <input type="hidden" id="assignmentId" />
+      <div class="form-group">
+        <label>과목 *</label>
+        <select id="assignmentCourse" required></select>
+      </div>
+      <div class="form-group">
+        <label>과제명 *</label>
+        <input type="text" id="assignmentName" maxlength="100" required />
+      </div>
+      <div class="form-group">
+        <label>마감일 *</label>
+        <input type="date" id="assignmentDue" required />
+      </div>
+      <div class="error" id="assignmentError"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" onclick="closeModal('assignmentModal')">취소</button>
+        <button type="submit" class="btn">저장</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Exam Modal -->
+<div class="modal-bg" id="examModal">
+  <div class="modal">
+    <h3 id="examModalTitle">시험 추가</h3>
+    <form id="examForm">
+      <input type="hidden" id="examId" />
+      <div class="form-group">
+        <label>과목 *</label>
+        <select id="examCourse" required></select>
+      </div>
+      <div class="form-group">
+        <label>시험명 *</label>
+        <input type="text" id="examName" maxlength="100" required />
+      </div>
+      <div class="form-group">
+        <label>시험일 *</label>
+        <input type="date" id="examDate" required />
+      </div>
+      <div class="error" id="examError"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" onclick="closeModal('examModal')">취소</button>
+        <button type="submit" class="btn">저장</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+// ============= State =============
+const STORAGE_KEYS = { courses: 'sr_courses', assignments: 'sr_assignments', exams: 'sr_exams' };
+let courses = load(STORAGE_KEYS.courses);
+let assignments = load(STORAGE_KEYS.assignments);
+let exams = load(STORAGE_KEYS.exams);
+let calDate = new Date();
+let selectedDate = null;
+
+function load(key) { try { return JSON.parse(localStorage.getItem(key)) || []; } catch { return []; } }
+function save(key, data) { localStorage.setItem(key, JSON.stringify(data)); }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+// ============= Date utils =============
+function todayStr() { const d = new Date(); return d.toISOString().slice(0,10); }
+function daysDiff(dateStr) {
+  const today = new Date(); today.setHours(0,0,0,0);
+  const d = new Date(dateStr); d.setHours(0,0,0,0);
+  return Math.round((d - today) / 86400000);
+}
+function ddayLabel(dateStr) {
+  const d = daysDiff(dateStr);
+  if (d < 0) return `지남 (${Math.abs(d)}일)`;
+  if (d === 0) return 'D-Day';
+  return `D-${d}`;
+}
+
+// ============= Navigation =============
+document.querySelectorAll('nav button').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('view-' + btn.dataset.view).classList.add('active');
+    renderAll();
+  };
+});
+
+// ============= Modals =============
+function openModal(id) { document.getElementById(id).classList.add('show'); }
+function closeModal(id) {
+  document.getElementById(id).classList.remove('show');
+  document.getElementById(id).querySelector('.error').textContent = '';
+}
+document.querySelectorAll('.modal-bg').forEach(m => {
+  m.onclick = e => { if (e.target === m) closeModal(m.id); };
+});
+
+// ============= Courses =============
+function openCourseModal(id) {
+  document.getElementById('courseForm').reset();
+  document.getElementById('courseId').value = '';
+  document.getElementById('courseModalTitle').textContent = '과목 추가';
+  if (id) {
+    const c = courses.find(x => x.id === id);
+    if (!c) return;
+    document.getElementById('courseModalTitle').textContent = '과목 수정';
+    document.getElementById('courseId').value = c.id;
+    document.getElementById('courseName').value = c.name;
+    document.getElementById('courseTime').value = c.time;
+    document.querySelectorAll('#courseDays input').forEach(cb => { cb.checked = c.days.includes(cb.value); });
+  }
+  openModal('courseModal');
+}
+document.getElementById('courseForm').onsubmit = e => {
+  e.preventDefault();
+  const id = document.getElementById('courseId').value;
+  const name = document.getElementById('courseName').value.trim();
+  const time = document.getElementById('courseTime').value.trim();
+  const days = [...document.querySelectorAll('#courseDays input:checked')].map(c => c.value);
+  const err = document.getElementById('courseError');
+  if (!name) return err.textContent = '과목명을 입력하세요.';
+  if (days.length === 0) return err.textContent = '강의 요일을 1개 이상 선택하세요.';
+  if (!time) return err.textContent = '강의 시간을 입력하세요.';
+  if (id) {
+    const c = courses.find(x => x.id === id);
+    Object.assign(c, { name, days, time });
+  } else {
+    courses.push({ id: uid(), name, days, time });
+  }
+  save(STORAGE_KEYS.courses, courses);
+  closeModal('courseModal');
+  renderAll();
+};
+function deleteCourse(id) {
+  if (!confirm('이 과목을 삭제하시겠습니까? 관련 과제/시험은 유지됩니다.')) return;
+  courses = courses.filter(c => c.id !== id);
+  save(STORAGE_KEYS.courses, courses);
+  renderAll();
+}
+
+// ============= Assignments =============
+function openAssignmentModal(id) {
+  if (courses.length === 0) { alert('먼저 수강 과목을 등록하세요.'); return; }
+  document.getElementById('assignmentForm').reset();
+  document.getElementById('assignmentId').value = '';
+  document.getElementById('assignmentModalTitle').textContent = '과제 추가';
+  const sel = document.getElementById('assignmentCourse');
+  sel.innerHTML = courses.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+  if (id) {
+    const a = assignments.find(x => x.id === id);
+    if (!a) return;
+    document.getElementById('assignmentModalTitle').textContent = '과제 수정';
+    document.getElementById('assignmentId').value = a.id;
+    sel.value = a.courseId;
+    document.getElementById('assignmentName').value = a.name;
+    document.getElementById('assignmentDue').value = a.due;
+  }
+  openModal('assignmentModal');
+}
+document.getElementById('assignmentForm').onsubmit = e => {
+  e.preventDefault();
+  const id = document.getElementById('assignmentId').value;
+  const courseId = document.getElementById('assignmentCourse').value;
+  const name = document.getElementById('assignmentName').value.trim();
+  const due = document.getElementById('assignmentDue').value;
+  const err = document.getElementById('assignmentError');
+  if (!courseId) return err.textContent = '과목을 선택하세요.';
+  if (!name) return err.textContent = '과제명을 입력하세요.';
+  if (!due) return err.textContent = '마감일을 선택하세요.';
+  if (id) {
+    const a = assignments.find(x => x.id === id);
+    Object.assign(a, { courseId, name, due });
+  } else {
+    assignments.push({ id: uid(), courseId, name, due });
+  }
+  save(STORAGE_KEYS.assignments, assignments);
+  closeModal('assignmentModal');
+  renderAll();
+};
+function deleteAssignment(id) {
+  if (!confirm('이 과제를 삭제하시겠습니까?')) return;
+  assignments = assignments.filter(a => a.id !== id);
+  save(STORAGE_KEYS.assignments, assignments);
+  renderAll();
+}
+
+// ============= Exams =============
+function openExamModal(id) {
+  if (courses.length === 0) { alert('먼저 수강 과목을 등록하세요.'); return; }
+  document.getElementById('examForm').reset();
+  document.getElementById('examId').value = '';
+  document.getElementById('examModalTitle').textContent = '시험 추가';
+  const sel = document.getElementById('examCourse');
+  sel.innerHTML = courses.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+  if (id) {
+    const ex = exams.find(x => x.id === id);
+    if (!ex) return;
+    document.getElementById('examModalTitle').textContent = '시험 수정';
+    document.getElementById('examId').value = ex.id;
+    sel.value = ex.courseId;
+    document.getElementById('examName').value = ex.name;
+    document.getElementById('examDate').value = ex.date;
+  }
+  openModal('examModal');
+}
+document.getElementById('examForm').onsubmit = e => {
+  e.preventDefault();
+  const id = document.getElementById('examId').value;
+  const courseId = document.getElementById('examCourse').value;
+  const name = document.getElementById('examName').value.trim();
+  const date = document.getElementById('examDate').value;
+  const err = document.getElementById('examError');
+  if (!courseId) return err.textContent = '과목을 선택하세요.';
+  if (!name) return err.textContent = '시험명을 입력하세요.';
+  if (!date) return err.textContent = '시험일을 선택하세요.';
+  if (id) {
+    const ex = exams.find(x => x.id === id);
+    Object.assign(ex, { courseId, name, date });
+  } else {
+    exams.push({ id: uid(), courseId, name, date });
+  }
+  save(STORAGE_KEYS.exams, exams);
+  closeModal('examModal');
+  renderAll();
+};
+function deleteExam(id) {
+  if (!confirm('이 시험을 삭제하시겠습니까?')) return;
+  exams = exams.filter(e => e.id !== id);
+  save(STORAGE_KEYS.exams, exams);
+  renderAll();
+}
+
+// ============= Render =============
+function courseName(id) { return (courses.find(c => c.id === id) || {}).name || '(삭제된 과목)'; }
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function renderCalendar() {
+  const y = calDate.getFullYear(), m = calDate.getMonth();
+  document.getElementById('calTitle').textContent = `${y}년 ${m+1}월`;
+  const first = new Date(y, m, 1);
+  const startDay = first.getDay();
+  const daysInMonth = new Date(y, m+1, 0).getDate();
+  const prevDays = new Date(y, m, 0).getDate();
+  const dows = ['일','월','화','수','목','금','토'];
+  let html = dows.map(d => `<div class="dow">${d}</div>`).join('');
+  const todayS = todayStr();
+  for (let i = 0; i < 42; i++) {
+    let dayNum, dateObj, otherClass = '';
+    if (i < startDay) { dayNum = prevDays - startDay + i + 1; dateObj = new Date(y, m-1, dayNum); otherClass = 'other'; }
+    else if (i >= startDay + daysInMonth) { dayNum = i - startDay - daysInMonth + 1; dateObj = new Date(y, m+1, dayNum); otherClass = 'other'; }
+    else { dayNum = i - startDay + 1; dateObj = new Date(y, m, dayNum); }
+    const ds = dateObj.toISOString().slice(0,10);
+    const hasA = assignments.some(a => a.due === ds);
+    const hasE = exams.some(e => e.date === ds);
+    const todayClass = ds === todayS ? 'today' : '';
+    const selClass = ds === selectedDate ? 'selected' : '';
+    let dots = '';
+    if (hasA) dots += '<div class="dot assignment"></div>';
+    if (hasE) dots += '<div class="dot exam"></div>';
+    html += `<div class="cal-day ${otherClass} ${todayClass} ${selClass}" data-date="${ds}"><div class="num">${dayNum}</div><div class="dots">${dots}</div></div>`;
+  }
+  document.getElementById('calGrid').innerHTML = html;
+  document.querySelectorAll('.cal-day').forEach(d => {
+    d.onclick = () => { selectedDate = d.dataset.date; renderCalendar(); renderDayDetail(); };
+  });
+}
+function renderDayDetail() {
+  const el = document.getElementById('dayDetail');
+  if (!selectedDate) { el.innerHTML = ''; return; }
+  const ax = assignments.filter(a => a.due === selectedDate);
+  const ex = exams.filter(e => e.date === selectedDate);
+  if (ax.length === 0 && ex.length === 0) {
+    el.innerHTML = `<div class="empty">${selectedDate} 일정이 없습니다.</div>`;
+    return;
+  }
+  let html = `<h3 style="font-size:14px;margin-bottom:8px;">${selectedDate} 일정</h3><div class="item-list">`;
+  ax.forEach(a => {
+    html += `<div class="item"><div class="item-info"><div class="item-title">📝 ${escapeHtml(a.name)}</div><div class="item-meta">${escapeHtml(courseName(a.courseId))} · 과제</div></div></div>`;
+  });
+  ex.forEach(e => {
+    html += `<div class="item"><div class="item-info"><div class="item-title">📋 ${escapeHtml(e.name)}</div><div class="item-meta">${escapeHtml(courseName(e.courseId))} · 시험</div></div></div>`;
+  });
+  html += '</div>';
+  el.innerHTML = html;
+}
+document.getElementById('prevMonth').onclick = () => { calDate.setMonth(calDate.getMonth()-1); renderCalendar(); };
+document.getElementById('nextMonth').onclick = () => { calDate.setMonth(calDate.getMonth()+1); renderCalendar(); };
+
+function renderUrgent() {
+  const el = document.getElementById('urgentAssignments');
+  const list = assignments.filter(a => daysDiff(a.due) >= 0).sort((a,b) => a.due.localeCompare(b.due)).slice(0,5);
+  if (list.length === 0) { el.innerHTML = '<div class="empty">마감 임박 과제가 없습니다.</div>'; return; }
+  el.innerHTML = list.map(a => {
+    const d = daysDiff(a.due);
+    const bClass = d <= 3 ? 'urgent' : 'dday';
+    return `<div class="item"><div class="item-info"><div class="item-title">${escapeHtml(a.name)}</div><div class="item-meta">${escapeHtml(courseName(a.courseId))} · ${a.due}</div></div><span class="badge ${bClass}">${ddayLabel(a.due)}</span></div>`;
+  }).join('');
+}
+function renderUpcomingExams() {
+  const el = document.getElementById('upcomingExams');
+  const list = exams.filter(e => daysDiff(e.date) >= 0).sort((a,b) => a.date.localeCompare(b.date)).slice(0,5);
+  if (list.length === 0) { el.innerHTML = '<div class="empty">다가오는 시험이 없습니다.</div>'; return; }
+  el.innerHTML = list.map(e => {
+    return `<div class="item"><div class="item-info"><div class="item-title">${escapeHtml(e.name)}</div><div class="item-meta">${escapeHtml(courseName(e.courseId))} · ${e.date}</div></div><span class="badge exam">${ddayLabel(e.date)}</span></div>`;
+  }).join('');
+}
+function renderPriority() {
+  const el = document.getElementById('priorityTop');
+  const all = [
+    ...assignments.filter(a => daysDiff(a.due) >= 0).map(a => ({...a, type: '과제', date: a.due})),
+    ...exams.filter(e => daysDiff(e.date) >= 0).map(e => ({...e, type: '시험', date: e.date}))
+  ].sort((a,b) => a.date.localeCompare(b.date)).slice(0,3);
+  if (all.length === 0) { el.innerHTML = '<div class="empty">우선순위 항목이 없습니다.</div>'; return; }
+  el.innerHTML = all.map((it,i) => {
+    return `<div class="item"><div class="item-info"><div class="item-title">${i+1}. ${escapeHtml(it.name)} <span style="color:var(--muted);font-size:11px;">[${it.type}]</span></div><div class="item-meta">${escapeHtml(courseName(it.courseId))} · ${it.date}</div></div><span class="badge dday">${ddayLabel(it.date)}</span></div>`;
+  }).join('');
+}
+
+function renderAssignments() {
+  const el = document.getElementById('assignmentList');
+  const sort = document.getElementById('assignmentSort').value;
+  const list = [...assignments].sort((a,b) => sort === 'dueAsc' ? a.due.localeCompare(b.due) : b.due.localeCompare(a.due));
+  if (list.length === 0) { el.innerHTML = '<div class="empty">등록된 과제가 없습니다.</div>'; return; }
+  el.innerHTML = list.map(a => {
+    const d = daysDiff(a.due);
+    let bClass = 'dday', label = ddayLabel(a.due);
+    if (d < 0) bClass = 'overdue';
+    else if (d <= 3) bClass = 'urgent';
+    return `<div class="item"><div class="item-info"><div class="item-title">${escapeHtml(a.name)}</div><div class="item-meta">${escapeHtml(courseName(a.courseId))} · 마감 ${a.due}</div></div><div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end;"><span class="badge ${bClass}">${label}</span><div class="item-actions"><button class="btn btn-sm btn-ghost" onclick="openAssignmentModal('${a.id}')">수정</button><button class="btn btn-sm btn-danger" onclick="deleteAssignment('${a.id}')">삭제</button></div></div></div>`;
+  }).join('');
+}
+document.getElementById('assignmentSort').onchange = renderAssignments;
+
+function renderExams() {
+  const el = document.getElementById('examList');
+  const list = [...exams].sort((a,b) => a.date.localeCompare(b.date));
+  if (list.length === 0) { el.innerHTML = '<div class="empty">등록된 시험이 없습니다.</div>'; return; }
+  el.innerHTML = list.map(e => {
+    const d = daysDiff(e.date);
+    const bClass = d < 0 ? 'overdue' : 'exam';
+    return `<div class="item"><div class="item-info"><div class="item-title">${escapeHtml(e.name)}</div><div class="item-meta">${escapeHtml(courseName(e.courseId))} · ${e.date}</div></div><div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end;"><span class="badge ${bClass}">${ddayLabel(e.date)}</span><div class="item-actions"><button class="btn btn-sm btn-ghost" onclick="openExamModal('${e.id}')">수정</button><button class="btn btn-sm btn-danger" onclick="deleteExam('${e.id}')">삭제</button></div></div></div>`;
+  }).join('');
+}
+
+function renderCourses() {
+  const el = document.getElementById('courseList');
+  if (courses.length === 0) { el.innerHTML = '<div class="empty">등록된 과목이 없습니다.</div>'; return; }
+  el.innerHTML = courses.map(c => {
+    return `<div class="item"><div class="item-info"><div class="item-title">${escapeHtml(c.name)}</div><div class="item-meta">${c.days.join(', ')} · ${escapeHtml(c.time)}</div></div><div class="item-actions"><button class="btn btn-sm btn-ghost" onclick="openCourseModal('${c.id}')">수정</button><button class="btn btn-sm btn-danger" onclick="deleteCourse('${c.id}')">삭제</button></div></div>`;
+  }).join('');
+}
+
+function renderAll() {
+  renderCalendar();
+  renderDayDetail();
+  renderUrgent();
+  renderUpcomingExams();
+  renderPriority();
+  renderAssignments();
+  renderExams();
+  renderCourses();
+}
+
+renderAll();
+</script>
+</body>
+</html>
